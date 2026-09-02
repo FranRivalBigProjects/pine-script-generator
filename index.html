@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pine Script Strategy Generator</title>
+<meta name="description" content="Generate a Pine Script v5 strategy for TradingView based on a moving average crossover or RSI threshold approach.">
+<meta name="google-site-verification" content="REPLACE_WITH_YOUR_VERIFICATION_CODE">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0d0f12;color:#d7dbe0;font-family:'JetBrains Mono',monospace;line-height:1.6;padding:24px 16px 60px}
+.wrap{max-width:780px;margin:0 auto}
+h1{font-size:22px;color:#7ee787;margin-bottom:6px}
+.subtitle{color:#8b949e;font-size:14px;margin-bottom:24px}
+.panel{background:#14171a;border:1px solid #2a2f36;border-radius:6px;padding:18px;margin-bottom:20px}
+.panel h2{font-size:15px;color:#58a6ff;margin-bottom:12px}
+label{display:block;font-size:12px;color:#8b949e;margin:10px 0 4px}
+input[type=text],select{width:100%;background:#0a0c0e;border:1px solid #2a2f36;border-radius:4px;color:#d7dbe0;font-family:'JetBrains Mono',monospace;font-size:13px;padding:10px}
+.row-2{display:grid;grid-template-columns:1fr;gap:0}
+@media(min-width:560px){.row-2{grid-template-columns:1fr 1fr;gap:12px}}
+.btn{background:#238636;color:#fff;border:none;border-radius:4px;padding:10px 16px;font-family:'JetBrains Mono',monospace;font-size:13px;cursor:pointer;margin-right:8px;margin-top:12px}
+.btn.secondary{background:#21262d;border:1px solid #2a2f36}
+.output{background:#0a0c0e;border:1px solid #2a2f36;border-radius:4px;padding:14px;font-size:12px;color:#d7dbe0;white-space:pre-wrap;word-break:break-word;margin-top:12px}
+article{font-size:13px;color:#a9b1bb;margin-top:26px}
+article h2{font-size:15px;color:#58a6ff;margin:16px 0 8px}
+article p{margin-bottom:8px}
+footer{text-align:center;font-size:11px;color:#4a5158;margin-top:34px}
+</style></head>
+<body><div class="wrap">
+<h1>Pine Script Strategy Generator</h1>
+<p class="subtitle">Pick a strategy type and parameters, get Pine Script v5 code for TradingView.</p>
+<div class="panel">
+<label>Strategy type</label>
+<select id="stratType"><option value="ma">Moving Average Crossover</option><option value="rsi">RSI Threshold</option></select>
+<div id="paramsArea"></div>
+<button class="btn" id="generateBtn">Generate</button>
+<button class="btn secondary" id="copyBtn">Copy</button>
+<div class="output" id="output"></div>
+</div>
+<article><h2>Using This in TradingView</h2><p>Open the Pine Editor in TradingView, paste this code, and click Add to Chart. From there you can run Strategy Tester to see historical performance on any symbol and timeframe.</p></article>
+<footer>Client-side tool. Not financial advice.</footer>
+</div>
+<script>
+function renderParams(){
+  var type=document.getElementById('stratType').value;
+  var area=document.getElementById('paramsArea');
+  if(type==='ma'){
+    area.innerHTML='<div class="row-2"><div><label>Short MA length</label><input type="text" id="p1" value="9"></div><div><label>Long MA length</label><input type="text" id="p2" value="21"></div></div>';
+  } else {
+    area.innerHTML='<div class="row-2"><div><label>RSI length</label><input type="text" id="p1" value="14"></div><div><label>Overbought / Oversold (comma)</label><input type="text" id="p2" value="70,30"></div></div>';
+  }
+}
+function generate(){
+  var type=document.getElementById('stratType').value;
+  var p1=document.getElementById('p1').value.trim();
+  var p2=document.getElementById('p2').value.trim();
+  var code='//@version=5\n';
+  if(type==='ma'){
+    code+='strategy("MA Crossover Strategy", overlay=true)\n\n';
+    code+='shortLen = input.int('+(p1||'9')+', "Short MA Length")\n';
+    code+='longLen = input.int('+(p2||'21')+', "Long MA Length")\n\n';
+    code+='shortMA = ta.sma(close, shortLen)\n';
+    code+='longMA = ta.sma(close, longLen)\n\n';
+    code+='plot(shortMA, color=color.blue)\n';
+    code+='plot(longMA, color=color.orange)\n\n';
+    code+='longCondition = ta.crossover(shortMA, longMA)\n';
+    code+='shortCondition = ta.crossunder(shortMA, longMA)\n\n';
+    code+='if longCondition\n    strategy.entry("Long", strategy.long)\n\n';
+    code+='if shortCondition\n    strategy.close("Long")';
+  } else {
+    var parts=p2.split(',');
+    var overbought=parts[0]||'70';
+    var oversold=parts[1]||'30';
+    code+='strategy("RSI Threshold Strategy", overlay=false)\n\n';
+    code+='rsiLen = input.int('+(p1||'14')+', "RSI Length")\n';
+    code+='overbought = input.int('+overbought+', "Overbought Level")\n';
+    code+='oversold = input.int('+oversold+', "Oversold Level")\n\n';
+    code+='rsiValue = ta.rsi(close, rsiLen)\n';
+    code+='plot(rsiValue)\n';
+    code+='hline(overbought, color=color.red)\n';
+    code+='hline(oversold, color=color.green)\n\n';
+    code+='if ta.crossover(rsiValue, oversold)\n    strategy.entry("Long", strategy.long)\n\n';
+    code+='if ta.crossunder(rsiValue, overbought)\n    strategy.close("Long")';
+  }
+  document.getElementById('output').innerHTML=code;
+}
+function copyOutput(){
+  var text=document.getElementById('output').innerText||document.getElementById('output').textContent;
+  if(navigator.clipboard){ navigator.clipboard.writeText(text); }
+}
+document.getElementById('stratType').addEventListener('change',function(){ renderParams(); generate(); });
+document.getElementById('generateBtn').addEventListener('click',generate);
+document.getElementById('copyBtn').addEventListener('click',copyOutput);
+renderParams();
+generate();
+</script>
+</body></html>
